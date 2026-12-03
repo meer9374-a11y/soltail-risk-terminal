@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolTail Risk Terminal — Solana Long-Tail Liquidity &amp; Position Sizer (Powered by CoinGecko API)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>SolTail Risk Terminal</h1>
+        <p class="subtitle">Solana Long-Tail Slippage, On-Chain Rug Risk &amp; CLMM Position Sizer</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="cg-badge" title="Live market and Solana DEX pool data provided by CoinGecko API">
+        <span class="dot-green"></span>
+        <span>Powered by <strong>CoinGecko API</strong></span>
+      </div>
+      <button id="btnWallet" class="btn btn-primary">Connect Solana Wallet</button>
+    </div>
+  </header>
+
+  <section class="ticker-bar" id="tickerBar">
+    <span class="ticker-item muted">Loading live CoinGecko Solana ecosystem prices...</span>
+  </section>
+
+  <main class="layout">
+    <!-- Left Column: Live Solana Long-Tail Pool Scanner -->
+    <section class="panel scanner-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Solana Long-Tail Pool Scanner</h2>
+          <p class="muted">Live DEX pools via CoinGecko / GeckoTerminal API (Raydium, Orca, Meteora, PumpSwap)</p>
+        </div>
+        <div class="controls-row">
+          <select id="feedSelect" class="input">
+            <option value="trending_pools">Trending Solana Pools</option>
+            <option value="new_pools">New Long-Tail Pools</option>
+          </select>
+          <input id="searchInput" class="input" type="text" placeholder="Filter symbol / DEX..." />
+          <button id="btnRefresh" class="btn">Refresh</button>
+        </div>
+      </div>
+
+      <div class="api-key-bar">
+        <label for="cgKeyInput">Optional CoinGecko Pro/Analyst Key:</label>
+        <input id="cgKeyInput" class="input input-sm" type="password" placeholder="Uses free CoinGecko / GeckoTerminal public endpoints if blank" />
+        <span id="dataStatus" class="status-pill">Connecting...</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="pool-table">
+          <thead>
+            <tr>
+              <th>Pool / DEX</th>
+              <th class="num">Price (USD)</th>
+              <th class="num">24h %</th>
+              <th class="num">Liquidity</th>
+              <th class="num">24h Vol</th>
+              <th class="num">Vol/TVL</th>
+              <th class="num">2% Depth</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="poolTableBody">
+            <tr><td colspan="8" class="empty-cell">Fetching live Solana pools from CoinGecko API...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Right Column: On-Chain Audit + Quantitative Position Sizer + CLMM IL -->
+    <section class="detail-col">
+      <!-- Selected Pool + Solana On-Chain Verification -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 id="selPoolName">Select a Solana Pool</h2>
+            <p class="muted mono" id="selPoolMeta">Click any pool on the left to run live Solana Mainnet RPC + CoinGecko risk audit</p>
+          </div>
+          <div class="risk-badge" id="riskBadge">--</div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <span class="kpi-label">Pool Liquidity (TVL)</span>
+            <strong id="kpiTvl">--</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">24h Volume / Turnover</span>
+            <strong id="kpiVol">--</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Mint Authority (Solana RPC)</span>
+            <strong id="kpiMint">--</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Freeze Authority (Solana RPC)</span>
+            <strong id="kpiFreeze">--</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Top-10 Holder Conc.</span>
+            <strong id="kpiWhale">--</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">24h Buy / Sell Ratio</span>
+            <strong id="kpiOrderflow">--</strong>
+          </div>
+        </div>
+
+        <div class="flags-row" id="riskFlags"></div>
+      </div>
+
+      <!-- Quantitative Position Sizer & Slippage Depth -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Position Sizer &amp; AMM Slippage Depth</h2>
+            <p class="muted">Exact constant-product depth &amp; risk-adjusted entry cap</p>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <label>
+            <span>Portfolio Size (USD)</span>
+            <input id="inpPortfolio" class="input" type="number" value="10000" min="10" step="100" />
+          </label>
+          <label>
+            <span>Planned Entry (USD)</span>
+            <input id="inpTradeUsd" class="input" type="number" value="1500" min="1" step="50" />
+          </label>
+          <label>
+            <span>Max Acceptable Slippage (%)</span>
+            <input id="inpMaxSlip" class="input" type="number" value="1.5" min="0.1" max="20" step="0.1" />
+          </label>
+          <label>
+            <span>CLMM LP Range (±%)</span>
+            <input id="inpClmmRange" class="input" type="number" value="20" min="2" max="200" step="5" />
+          </label>
+        </div>
+
+        <div class="sizer-results">
+          <div class="sizer-card highlight">
+            <span class="kpi-label">Recommended Safe Position Cap</span>
+            <strong id="outSafeCap">--</strong>
+            <small class="muted">Capped by both risk score &amp; AMM slippage limit</small>
+          </div>
+          <div class="sizer-card">
+            <span class="kpi-label">Est. AMM Price Impact</span>
+            <strong id="outImpact">--</strong>
+            <small class="muted">For planned entry size</small>
+          </div>
+          <div class="sizer-card">
+            <span class="kpi-label">1% / 2% / 5% Depth</span>
+            <strong id="outDepths">--</strong>
+            <small class="muted">Max USD before hitting impact</small>
+          </div>
+        </div>
+
+        <div class="il-section">
+          <h3>Concentrated LP (CLMM) Impermanent Loss Stress Table</h3>
+          <div class="il-grid" id="ilGrid"></div>
+        </div>
+
+        <div class="blotter-actions">
+          <button id="btnPaperTrade" class="btn btn-accent">Log Risk-Checked Paper Trade</button>
+          <button id="btnClearBlotter" class="btn">Clear Blotter</button>
+        </div>
+      </div>
+
+      <!-- Paper Trade Blotter -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Paper Trade Risk Blotter</h2>
+            <p class="muted">Tracks risk-sized long-tail entries with live CoinGecko mark-to-market PnL</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="pool-table">
+            <thead>
+              <tr>
+                <th>Pool</th>
+                <th class="num">Size (USD)</th>
+                <th class="num">Entry Price</th>
+                <th class="num">Impact</th>
+                <th class="num">Risk</th>
+                <th class="num">Live PnL</th>
+              </tr>
+            </thead>
+            <tbody id="blotterBody">
+              <tr><td colspan="6" class="empty-cell">No paper trades logged yet. Select a pool and click "Log Risk-Checked Paper Trade".</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>SolTail Risk Terminal — Built for the <strong>Long Tail: CoinGecko API Hackathon on Solana</strong> (Trading &amp; Financial Markets Track)</span>
+    <span>Market &amp; Solana DEX data powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> &amp; <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a> · On-chain verification via Solana Mainnet RPC</span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
